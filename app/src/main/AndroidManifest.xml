@@ -75,6 +75,29 @@
             <meta-data android:name="com.samsung.android.multidisplay.keep_process_alive" android:value="true" />
         </activity>
 
+        <!-- Segundo icono: exporta los guardados y abre el menu Compartir -->
+        <activity
+            android:name=".ExportarActivity"
+            android:label="Exportar guardados"
+            android:icon="@mipmap/ic_launcher"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:exported="true"
+        >
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Entrega el .zip de guardados al menu Compartir (solo lectura, sin permisos) -->
+        <provider
+            android:name=".ExportProvider"
+            android:authorities="${applicationId}.exportprovider"
+            android:exported="false"
+            android:grantUriPermissions="true"
+        />
+
         <!-- Main activity + Debug mode -->
         <!-- You can remove or disable this if not needed -->
         <activity-alias
