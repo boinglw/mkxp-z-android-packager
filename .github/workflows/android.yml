@@ -180,6 +180,7 @@ jobs:
 
       # ── 15. Create GitHub Release and upload APK ──────────────────────────────
       - name: Create GitHub Release
+        if: ${{ false }}  # desactivado en la rama de prueba: solo compilar, no publicar
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
