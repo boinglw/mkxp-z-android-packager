@@ -413,6 +413,71 @@ RB_METHOD(bitmapSetRawData) {
     return self;
 }
 
+/* Resta de luces en memoria (KGL "subtract"), usada por la capa de
+ * compatibilidad de LonaRPG: dst = dst - (src * op >> 8), alpha = 255.
+ * Bitmap._kgl_subtract_raw(dst_str, dw, dh, src_str, sw, sh, tx, ty, op)
+ * Modifica dst_str en el lugar. op: 0..255, o 256 para resta total. */
+static VALUE bitmapKglSubtractRaw(int argc, VALUE *argv, VALUE self) {
+    (void) self;
+    VALUE dst, src;
+    int dw, dh, sw, sh, tx, ty, op;
+    
+    if (argc != 9)
+        rb_raise(rb_eArgError, "wrong number of arguments (given %d, expected 9)", argc);
+    
+    dst = argv[0]; dw = NUM2INT(argv[1]); dh = NUM2INT(argv[2]);
+    src = argv[3]; sw = NUM2INT(argv[4]); sh = NUM2INT(argv[5]);
+    tx = NUM2INT(argv[6]); ty = NUM2INT(argv[7]); op = NUM2INT(argv[8]);
+    
+    SafeStringValue(dst);
+    SafeStringValue(src);
+    rb_str_modify(dst);
+    
+    if (dw <= 0 || dh <= 0 || sw <= 0 || sh <= 0)
+        return Qfalse;
+    if ((long) RSTRING_LEN(dst) < (long) dw * dh * 4 ||
+        (long) RSTRING_LEN(src) < (long) sw * sh * 4)
+        rb_raise(rb_eArgError, "kgl_subtract_raw: buffer demasiado pequeno");
+    
+    if (op < 0) op = 0;
+    if (op > 256) op = 256;
+    
+    int x0 = tx > 0 ? tx : 0;
+    int y0 = ty > 0 ? ty : 0;
+    int x1 = (tx + sw < dw) ? tx + sw : dw;
+    int y1 = (ty + sh < dh) ? ty + sh : dh;
+    if (x1 <= x0 || y1 <= y0)
+        return Qfalse;
+    
+    unsigned char *d = (unsigned char *) RSTRING_PTR(dst);
+    const unsigned char *s = (const unsigned char *) RSTRING_PTR(src);
+    int n = x1 - x0;
+    
+    for (int y = y0; y < y1; ++y) {
+        unsigned char *dp = d + ((long) y * dw + x0) * 4;
+        const unsigned char *sp = s + ((long) (y - ty) * sw + (x0 - tx)) * 4;
+        
+        if (op >= 256) {
+            for (int i = 0; i < n; ++i, dp += 4, sp += 4) {
+                int v;
+                v = dp[0] - sp[0]; dp[0] = v > 0 ? v : 0;
+                v = dp[1] - sp[1]; dp[1] = v > 0 ? v : 0;
+                v = dp[2] - sp[2]; dp[2] = v > 0 ? v : 0;
+                dp[3] = 255;
+            }
+        } else {
+            for (int i = 0; i < n; ++i, dp += 4, sp += 4) {
+                int v;
+                v = dp[0] - ((sp[0] * op) >> 8); dp[0] = v > 0 ? v : 0;
+                v = dp[1] - ((sp[1] * op) >> 8); dp[1] = v > 0 ? v : 0;
+                v = dp[2] - ((sp[2] * op) >> 8); dp[2] = v > 0 ? v : 0;
+                dp[3] = 255;
+            }
+        }
+    }
+    
+    return Qtrue;
+}
 RB_METHOD(bitmapSaveToFile) {
     RB_UNUSED_PARAM;
     
@@ -755,6 +820,7 @@ void bitmapBindingInit() {
     
     _rb_define_method(klass, "mega?", bitmapGetMega);
     rb_define_singleton_method(klass, "max_size", RUBY_METHOD_FUNC(bitmapGetMaxSize), -1);
+    rb_define_singleton_method(klass, "_kgl_subtract_raw", RUBY_METHOD_FUNC(bitmapKglSubtractRaw), -1);
     
     _rb_define_method(klass, "animated?", bitmapGetAnimated);
     _rb_define_method(klass, "playing", bitmapGetPlaying);
