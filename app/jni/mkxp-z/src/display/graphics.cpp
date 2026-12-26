@@ -1091,9 +1091,13 @@ struct GraphicsPrivate {
         /* Releasing the GL context before sleeping and making it
          * current again on wakeup seems to avoid the context loss
          * when the app moves into the background on Android */
+        Debug() << "RGSS: pausa, suelta el contexto GL";
         SDL_GL_MakeCurrent(threadData->window, 0);
         threadData->syncPoint.waitMainSync();
-        SDL_GL_MakeCurrent(threadData->window, glCtx);
+        if (SDL_GL_MakeCurrent(threadData->window, glCtx) != 0)
+            Debug() << "RGSS: fallo al recuperar GL:" << SDL_GetError();
+        else
+            Debug() << "RGSS: reanudado";
         
         fpsLimiter.resetFrameAdjust();
     }
