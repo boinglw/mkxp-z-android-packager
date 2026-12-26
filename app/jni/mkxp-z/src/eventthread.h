@@ -218,6 +218,7 @@ private:
 		void lock();
 		void unlock(bool multi);
 		void waitForUnlock();
+		bool waitForUnlockTimeout(Uint32 ms);
 
 		AtomicFlag locked;
 		SDL_mutex *mut;

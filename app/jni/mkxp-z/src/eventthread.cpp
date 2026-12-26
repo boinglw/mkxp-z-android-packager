@@ -844,7 +844,16 @@ void SyncPoint::haltThreads()
 
 	// Lock main sync and sleep until RGSS thread reports back
 	mainSync.lock();
-	reply.waitForUnlock();
+
+	/* LonaRPG/Android: never wait forever here. If this thread stays blocked,
+	 * SDL never gets to process the resume and the screen stays black. */
+	Debug() << "haltThreads: esperando al hilo RGSS";
+	if (!reply.waitForUnlockTimeout(1500))
+	{
+		Debug() << "haltThreads: el hilo RGSS no respondio, se continua";
+		return;
+	}
+	Debug() << "haltThreads: hilo RGSS detenido";
 
 	/* Now that the RGSS thread is asleep, we can
 	 * safely put the other threads to sleep as well
@@ -899,12 +908,33 @@ void SyncPoint::Util::lock()
 
 void SyncPoint::Util::unlock(bool multi)
 {
+	/* Clear and signal under the mutex so the wakeup cannot be lost */
+	SDL_LockMutex(mut);
+
 	locked.clear();
 
 	if (multi)
 		SDL_CondBroadcast(cond);
 	else
 		SDL_CondSignal(cond);
+
+	SDL_UnlockMutex(mut);
+}
+
+bool SyncPoint::Util::waitForUnlockTimeout(Uint32 ms)
+{
+	Uint32 start = SDL_GetTicks();
+
+	SDL_LockMutex(mut);
+
+	while (locked && SDL_GetTicks() - start < ms)
+		SDL_CondWaitTimeout(cond, mut, 50);
+
+	bool ok = !locked;
+
+	SDL_UnlockMutex(mut);
+
+	return ok;
 }
 
 void SyncPoint::Util::waitForUnlock()
